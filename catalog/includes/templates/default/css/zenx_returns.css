@@ -1,0 +1,16 @@
+.zenx-rma-page .zenx-rma-box{border:1px solid #d9e2ec;border-radius:8px;padding:16px;margin:16px 0;background:#f8fafc}
+.zenx-rma-page label{margin-right:14px}
+.zenx-rma-page input,.zenx-rma-page select,.zenx-rma-page textarea{max-width:100%}
+.zenx-rma-table-wrap{overflow-x:auto}
+.zenx-rma-items{width:100%;min-width:760px;table-layout:fixed}
+.zenx-rma-items .zenx-rma-col-item{width:36%}
+.zenx-rma-items .zenx-rma-col-qty{width:11%}
+.zenx-rma-items .zenx-rma-col-reason{width:19%}
+.zenx-rma-items .zenx-rma-col-condition{width:16%}
+.zenx-rma-items .zenx-rma-col-photo{width:18%}
+.zenx-rma-items td:first-child{overflow-wrap:break-word}
+.zenx-rma-items select,.zenx-rma-items input[type="text"],.zenx-rma-items input[type="file"]{width:100%}
+.zenx-rma-barcode{line-height:0;margin:10px 0 2px}
+.zenx-rma-barcode-text{font-family:monospace;letter-spacing:2px;margin-bottom:12px}
+.zenx-rma-slip{max-width:760px}
+@media print{.zenx-rma-noprint,#headerWrapper,#navMainWrapper,#footer,#navBreadCrumb{display:none!important}}
