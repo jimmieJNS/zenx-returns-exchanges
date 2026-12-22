@@ -1,0 +1,22 @@
+# zenX Returns & Exchanges — Instructions
+
+## For the store owner
+1. **Install:** Plugin Manager > zenX Returns & Exchanges > Install + Enable.
+2. **Set your rules** (Configuration > zenX Returns & Exchanges):
+   - *Return Window* — days from purchase (0 = no limit). *Per-Category Windows* overrides by master category, e.g. `12:14,25:60`.
+   - *Non-Returnable Models* — comma list of models that can never be returned online.
+   - *Restocking Fee %* — deducted from refunds (0 = none).
+   - *Auto-Approve* — on = eligible returns approve instantly; off = you review first (customers are told not to ship until approved).
+   - *Who Pays Return Shipping* — customer, store, or prepaid label after approval.
+   - *Return Ship-To Address* — blank uses your store address.
+   - Reasons/conditions lists, guest lookup, eligible order statuses, and email toggles are all configurable.
+3. **Work a return:** Customers > zenX Returns & Exchanges > Open. Approve or deny, then when the box arrives use *Receiving & inspection*: enter received quantities and disposition (Restock adds stock back once; Quarantine/Damaged/Dispose do not). Set the refund amount/method and mark Refunded after issuing payment in your gateway/POS. For exchanges, *Create exchange order* makes a $0 order to review/edit before shipping.
+4. **Reports** tab: returns by status/reason, restocking fees collected, refunded total, aging open RMAs, most-returned products.
+
+## For customers (what they see)
+My Account > Returns & Exchanges (or guest order lookup) → pick items/quantities/reason/condition → choose refund, store credit or exchange → RMA number by email → print the packing slip, ship after approval, add tracking on the return page, and get emailed at every step.
+
+## Notes
+- Quantities already claimed by an open RMA can't be returned twice.
+- Customer photos (JPG/PNG/WebP, max 5 MB) are stored in `images/zenx_rma/`.
+- Uninstall keeps return records; purge SQL is in the README.
