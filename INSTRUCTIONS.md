@@ -29,3 +29,7 @@ Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuratio
 ## v1.0.3 (2026-12-30)
 
 - Direct-access guards: opening a plugin PHP file by its web address now shows "Illegal Access" instead of a server error.
+
+## v1.0.4 (2026-12-30)
+
+Branded RMA customer/admin emails with return item table and branded printable packing slip (store header with logo, navy headings/table); plain-text part unchanged. The direct mail() fallback now respects SEND_EMAILS. No settings or data changes.

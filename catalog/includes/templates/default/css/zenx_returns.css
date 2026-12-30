@@ -14,3 +14,11 @@
 .zenx-rma-barcode-text{font-family:monospace;letter-spacing:2px;margin-bottom:12px}
 .zenx-rma-slip{max-width:760px}
 @media print{.zenx-rma-noprint,#headerWrapper,#navMainWrapper,#footer,#navBreadCrumb{display:none!important}}
+
+.zenx-rma-slip{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;padding:8px 4px}
+.zenx-rma-slip h1,.zenx-rma-slip h2{color:#173f63}
+.zenx-rma-slip table{width:100%;border-collapse:collapse;border:1px solid #d7e0ea}
+.zenx-rma-slip th{background:#173f63;color:#fff;text-align:left;padding:8px 10px;font-size:13px}
+.zenx-rma-slip td{padding:8px 10px;border-top:1px solid #d7e0ea;font-size:13px}
+.zenx-rma-slip tbody tr:nth-child(even){background:#f2f6fa}
+@media print{.zenx-rma-slip{max-width:none}}

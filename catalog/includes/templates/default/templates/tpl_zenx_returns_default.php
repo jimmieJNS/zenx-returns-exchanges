@@ -11,8 +11,8 @@ $storeName = defined('STORE_NAME') ? STORE_NAME : 'Our store';
 <?php if ($zenxRmaView === 'view' && $zenxRmaRequest) { $r = $zenxRmaRequest; ?>
   <?php if ($zenxRmaPrint) { ?>
     <div class="zenx-rma-slip">
+      <?php echo ZenxReturnsManager::brandedHeaderHtml('Return Packing Slip', true); ?>
       <h1>Return Packing Slip</h1>
-      <p><strong><?php echo $e($storeName); ?></strong></p>
       <?php echo ZenxReturnsManager::barcodeHtml((string)$r['rma_number']); ?>
       <p><strong>RMA:</strong> <?php echo $e($r['rma_number']); ?> &nbsp; <strong>Order:</strong> #<?php echo (int)$r['orders_id']; ?><br>
       <strong>Customer:</strong> <?php echo $e($r['customer_name']); ?> (<?php echo $e($r['customer_email']); ?>)<br>
