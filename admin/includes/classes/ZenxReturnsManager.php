@@ -19,6 +19,14 @@ class ZenxReturnsManager
         return defined($name) ? (string)constant($name) : $default;
     }
     public static function enabled(): bool { return self::cfg('ENABLED', 'true') === 'true'; }
+    /** Editable wording; blank setting = general default.
+     *  Placeholders: {store_name} {rma_number} {order_id} {status}. */
+    public static function wording(string $key, string $default, array $vars = []): string
+    {
+        $v = trim(self::cfg($key, ''));
+        if ($v === '') $v = $default;
+        return $vars ? strtr($v, $vars) : $v;
+    }
     public static function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     public static function money(float $v): string
     {
@@ -186,7 +194,8 @@ class ZenxReturnsManager
             . $restockAmt . "," . $refund . ",'" . ($resolution === 'exchange' ? '' : $resolution) . "',NOW(),NOW(),"
             . ($auto ? 'NOW()' : 'NULL') . ")");
         $rmaId = (int)$db->Insert_ID();
-        $number = 'RMA-' . date('Ymd') . '-' . $rmaId;
+        $prefix = trim(self::cfg('NUMBER_PREFIX', 'RMA-'));
+        $number = ($prefix !== '' ? $prefix : 'RMA-') . date('Ymd') . '-' . $rmaId;
         $db->Execute("UPDATE " . self::requestsTable() . " SET rma_number = '" . zen_db_input($number) . "' WHERE rma_id = " . $rmaId);
         foreach ($clean as $c) {
             $it = $c['info']['item'];
@@ -305,7 +314,7 @@ class ZenxReturnsManager
     {
         if (self::cfg('EMAIL_CUSTOMER', 'true') !== 'true') return;
         $store = defined('STORE_NAME') ? (string)STORE_NAME : 'Our store';
-        $subject = $store . ' return ' . $rma['rma_number'] . ' — ' . self::statusLabel((string)$rma['status']);
+        $subject = self::wording('EMAIL_SUBJECT_CUSTOMER', '{store_name} return {rma_number} — {status}', ['{store_name}' => $store, '{rma_number}' => $rma['rma_number'], '{order_id}' => $rma['orders_id'], '{status}' => self::statusLabel((string)$rma['status'])]);
         $lines = [];
         $lines[] = 'Hello ' . ($rma['customer_name'] !== '' ? $rma['customer_name'] : 'there') . ',';
         $lines[] = '';
@@ -364,7 +373,7 @@ class ZenxReturnsManager
         if (self::cfg('EMAIL_ADMIN', 'true') !== 'true') return;
         $to = trim(self::cfg('ADMIN_EMAIL', ''));
         if ($to === '' && defined('STORE_OWNER_EMAIL_ADDRESS')) $to = (string)STORE_OWNER_EMAIL_ADDRESS;
-        $subject = 'New return request ' . $rma['rma_number'] . ' (order #' . $rma['orders_id'] . ')';
+        $subject = self::wording('EMAIL_SUBJECT_ADMIN', 'New return request {rma_number} (order #{order_id})', ['{rma_number}' => $rma['rma_number'], '{order_id}' => $rma['orders_id']]);
         $body = "A new return request was submitted.\n\nRMA: " . $rma['rma_number']
             . "\nOrder: #" . $rma['orders_id'] . "\nCustomer: " . $rma['customer_name'] . ' <' . $rma['customer_email'] . '>'
             . "\nResolution: " . str_replace('_', ' ', (string)$rma['resolution'])

@@ -163,6 +163,10 @@ class ScriptedInstaller extends ScriptedInstallBase
             'ZENX_RMA_EMAIL_CUSTOMER' => ['Email Customer on Updates', 'true', 'Email the customer when a return is created and on status changes.', $bool],
             'ZENX_RMA_EMAIL_ADMIN' => ['Email Admin on New Return', 'true', 'Email the store when a new return request arrives.', $bool],
             'ZENX_RMA_ADMIN_EMAIL' => ['Admin Notification Email', '', 'Where new-return notices go. Blank = store owner email.', null],
+            'ZENX_RMA_NUMBER_PREFIX' => ['RMA Number Prefix', 'RMA-', 'Prefix for new return numbers, e.g. RMA-20261230-12. Default: RMA-', null],
+            'ZENX_RMA_AGING_DAYS' => ['Aging Report Days', '14', 'Open returns older than this many days count as aging in reports. Default: 14', null],
+            'ZENX_RMA_EMAIL_SUBJECT_CUSTOMER' => ['Customer Email Subject', '', 'Blank = default "{store_name} return {rma_number} — {status}". Placeholders: {store_name} {rma_number} {order_id} {status}.', null],
+            'ZENX_RMA_EMAIL_SUBJECT_ADMIN' => ['Admin Email Subject', '', 'Blank = default "New return request {rma_number} (order #{order_id})". Placeholders: {rma_number} {order_id}.', null],
         ];
         $sort = 1;
         foreach ($settings as $key => [$title, $default, $description, $setFunction]) {

@@ -27,7 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $keys = ['ZENX_RMA_ENABLED','ZENX_RMA_WINDOW_DAYS','ZENX_RMA_CATEGORY_WINDOWS','ZENX_RMA_NONRETURNABLE_MODELS',
             'ZENX_RMA_RESTOCKING_PERCENT','ZENX_RMA_AUTO_APPROVE','ZENX_RMA_ALLOW_GUEST','ZENX_RMA_WHO_PAYS_SHIPPING',
             'ZENX_RMA_ELIGIBLE_STATUSES','ZENX_RMA_REASONS','ZENX_RMA_CONDITIONS','ZENX_RMA_RETURN_ADDRESS',
-            'ZENX_RMA_INSTRUCTIONS','ZENX_RMA_EMAIL_CUSTOMER','ZENX_RMA_EMAIL_ADMIN','ZENX_RMA_ADMIN_EMAIL'];
+            'ZENX_RMA_INSTRUCTIONS','ZENX_RMA_EMAIL_CUSTOMER','ZENX_RMA_EMAIL_ADMIN','ZENX_RMA_ADMIN_EMAIL',
+            'ZENX_RMA_NUMBER_PREFIX','ZENX_RMA_AGING_DAYS','ZENX_RMA_EMAIL_SUBJECT_CUSTOMER','ZENX_RMA_EMAIL_SUBJECT_ADMIN'];
         foreach ($keys as $key) {
             if (!isset($_POST[$key])) continue;
             $val = trim((string)$_POST[$key]);
@@ -117,7 +118,7 @@ while (!$r->EOF) { $report['by_status'][$r->fields['status']] = (int)$r->fields[
 $r = $db->Execute("SELECT reason, COUNT(*) AS c, COALESCE(SUM(qty_requested),0) AS q FROM " . ZenxReturnsManager::itemsTable() . " GROUP BY reason ORDER BY c DESC LIMIT 10");
 while (!$r->EOF) { $report['by_reason'][] = $r->fields; $r->MoveNext(); }
 $r = $db->Execute("SELECT COALESCE(SUM(restocking_amount),0) AS fees, COALESCE(SUM(CASE WHEN status='refunded' THEN refund_amount ELSE 0 END),0) AS refunds,"
-    . " COALESCE(SUM(CASE WHEN status IN ('requested','approved','in_transit','received','inspected') AND date_added < DATE_SUB(NOW(), INTERVAL 14 DAY) THEN 1 ELSE 0 END),0) AS aging"
+    . " COALESCE(SUM(CASE WHEN status IN ('requested','approved','in_transit','received','inspected') AND date_added < DATE_SUB(NOW(), INTERVAL " . max(1, (int)ZenxReturnsManager::cfg('AGING_DAYS', '14')) . " DAY) THEN 1 ELSE 0 END),0) AS aging"
     . " FROM " . ZenxReturnsManager::requestsTable());
 if (!$r->EOF) { $report['restocking'] = (float)$r->fields['fees']; $report['refunded'] = (float)$r->fields['refunds']; $report['aging'] = (int)$r->fields['aging']; }
 $r = $db->Execute("SELECT products_name, products_model, COUNT(*) AS c, COALESCE(SUM(qty_requested),0) AS q FROM "
@@ -231,6 +232,10 @@ $sections = [
   'ZENX_RMA_EMAIL_CUSTOMER' => ['Email customer on updates', 'bool', 'Status-change emails to the customer.'],
   'ZENX_RMA_EMAIL_ADMIN' => ['Email admin on new return', 'bool', 'Notify the store when a return is started.'],
   'ZENX_RMA_ADMIN_EMAIL' => ['Admin notification email', 'text', 'Blank = store owner email.'],
+  'ZENX_RMA_NUMBER_PREFIX' => ['RMA number prefix', 'text', 'Default: RMA- (e.g. RMA-20261230-12).'],
+  'ZENX_RMA_AGING_DAYS' => ['Aging report days', 'text', 'Default: 14. Open returns older than this count as aging.'],
+  'ZENX_RMA_EMAIL_SUBJECT_CUSTOMER' => ['Customer email subject', 'text', 'Default: {store_name} return {rma_number} — {status}. Blank uses the default.'],
+  'ZENX_RMA_EMAIL_SUBJECT_ADMIN' => ['Admin email subject', 'text', 'Default: New return request {rma_number} (order #{order_id}). Blank uses the default.'],
  ],
 ];
 foreach ($sections as $sectionTitle => $fields) {
@@ -265,7 +270,7 @@ foreach ($sections as $sectionTitle => $fields) {
 <div class="zr-chips">
 <span class="zr-chip">Restocking fees: <?php echo zr_e(ZenxReturnsManager::money($report['restocking'])); ?></span>
 <span class="zr-chip">Refunded: <?php echo zr_e(ZenxReturnsManager::money($report['refunded'])); ?></span>
-<span class="zr-chip">Open older than 14 days: <?php echo (int)$report['aging']; ?></span>
+<span class="zr-chip">Open older than <?php echo max(1, (int)ZenxReturnsManager::cfg('AGING_DAYS', '14')); ?> days: <?php echo (int)$report['aging']; ?></span>
 </div>
 <div class="grid">
 <div class="card"><h3>By status</h3><ul>
@@ -275,7 +280,7 @@ foreach ($sections as $sectionTitle => $fields) {
 <div class="card"><h3>Money</h3>
 <p>Restocking fees (all RMAs)</p><p class="zr-stat"><?php echo zr_e(ZenxReturnsManager::money($report['restocking'])); ?></p>
 <p>Refunded</p><p class="zr-stat"><?php echo zr_e(ZenxReturnsManager::money($report['refunded'])); ?></p>
-<p>Open RMAs older than 14 days: <strong><?php echo (int)$report['aging']; ?></strong></p></div>
+<p>Open RMAs older than <?php echo max(1, (int)ZenxReturnsManager::cfg('AGING_DAYS', '14')); ?> days: <strong><?php echo (int)$report['aging']; ?></strong></p></div>
 <div class="card"><h3>Top reasons</h3><ul>
 <?php if (empty($report['by_reason'])) { ?><li>No returns yet.</li><?php } foreach ($report['by_reason'] as $row) { ?><li><?php echo zr_e($row['reason']); ?>: <?php echo (int)$row['c']; ?> (<?php echo zr_e(zr_qty($row['q'])); ?> units)</li><?php } ?>
 </ul></div>
@@ -384,7 +389,7 @@ echo zen_draw_hidden_field('securityToken', $_SESSION['securityToken']); ?>
 <?php } else { $totalReturns = array_sum($report['by_status']); ?>
 <div class="zr-chips">
 <span class="zr-chip"><?php echo (int)$totalReturns; ?> returns</span>
-<span class="zr-chip">Open older than 14 days: <?php echo (int)$report['aging']; ?></span>
+<span class="zr-chip">Open older than <?php echo max(1, (int)ZenxReturnsManager::cfg('AGING_DAYS', '14')); ?> days: <?php echo (int)$report['aging']; ?></span>
 <span class="zr-chip">Restocking fees: <?php echo zr_e(ZenxReturnsManager::money($report['restocking'])); ?></span>
 <span class="zr-chip">Refunded: <?php echo zr_e(ZenxReturnsManager::money($report['refunded'])); ?></span>
 </div>

@@ -1,4 +1,4 @@
-# zenX Returns & Exchanges (RMA) v1.0.4
+# zenX Returns & Exchanges (RMA) v1.0.5
 
 Self-serve returns and exchanges for Zen Cart 2.0.0-2.2.3. Encapsulated plugin — no core edits.
 
@@ -42,3 +42,7 @@ Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuratio
 ## v1.0.4 (2026-12-30)
 
 Branded RMA customer/admin emails with return item table and branded printable packing slip (store header with logo, navy headings/table); plain-text part unchanged. The direct mail() fallback now respects SEND_EMAILS. No settings or data changes.
+
+## v1.0.5 (2026-12-30)
+
+Hardcoded-settings audit: RMA number prefix, aging-report days, and customer/admin email subjects are now settings (general defaults shown beside each field). Restocking %, window, reasons/conditions were already settings. Existing values/behavior unchanged.
