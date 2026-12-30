@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
  * zenX Returns & Exchanges — storefront page controller.
  * Views: home (my returns + guest lookup), order (pick items), view/print RMA.

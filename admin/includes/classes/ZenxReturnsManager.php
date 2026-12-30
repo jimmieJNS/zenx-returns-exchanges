@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
  * zenX Returns & Exchanges (RMA) — shared manager.
  * Self-contained encapsulated plugin code. No core edits.

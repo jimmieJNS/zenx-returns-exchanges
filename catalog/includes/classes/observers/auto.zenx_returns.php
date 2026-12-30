@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /**
  * Adds a Returns & Exchanges link to My Account pages and a
  * "Return items" button on order detail, without core edits.

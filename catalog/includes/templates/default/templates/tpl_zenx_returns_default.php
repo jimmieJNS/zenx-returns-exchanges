@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /** zenX Returns & Exchanges storefront template. */
 $e = static fn($v) => ZenxReturnsManager::e($v);
 $storeName = defined('STORE_NAME') ? STORE_NAME : 'Our store';

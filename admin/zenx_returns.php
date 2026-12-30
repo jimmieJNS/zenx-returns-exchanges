@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /**
  * zenX Returns & Exchanges — admin.
  * List/filter, detail with status pipeline, receiving/inspection with
