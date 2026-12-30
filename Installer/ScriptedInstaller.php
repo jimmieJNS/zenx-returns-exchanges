@@ -11,6 +11,69 @@ use Zencart\PluginSupport\ScriptedInstaller as ScriptedInstallBase;
  */
 class ScriptedInstaller extends ScriptedInstallBase
 {
+
+    /** ScriptedInstallHelpers (addConfigurationKey/deleteConfigurationKeys/
+     *  addConfigurationGroup) arrived in Zen Cart 2.0.1; on 2.0.0 do the
+     *  same work directly. addConfigurationGroup also changed signature:
+     *  2.0.1 takes (string $title, array $properties), 2.1+ takes
+     *  (array $properties). */
+    private function zenxAddConfigurationKey(string $key, array $properties): void
+    {
+        if (method_exists($this, 'addConfigurationKey')) {
+            $this->addConfigurationKey($key, $properties);
+            return;
+        }
+        global $db;
+        $exists = $db->Execute("SELECT configuration_id FROM " . TABLE_CONFIGURATION
+            . " WHERE configuration_key = '" . $db->prepare_input($key) . "' LIMIT 1");
+        if (!$exists->EOF) return;
+        $data = ['configuration_key' => $key, 'date_added' => 'now()'];
+        foreach (['configuration_title', 'configuration_value', 'configuration_description',
+                  'configuration_group_id', 'sort_order', 'use_function', 'set_function',
+                  'val_function'] as $field) {
+            if (isset($properties[$field])) $data[$field] = $properties[$field];
+        }
+        zen_db_perform(TABLE_CONFIGURATION, $data);
+    }
+
+    private function zenxAddConfigurationGroup(array $properties): int
+    {
+        global $db;
+        $title = (string)($properties['configuration_group_title'] ?? '');
+        if ($title !== '') {
+            $existing = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
+                . " WHERE configuration_group_title = '" . $db->prepare_input($title) . "'"
+                . " ORDER BY configuration_group_id LIMIT 1");
+            if (!$existing->EOF) return (int)$existing->fields['configuration_group_id'];
+        }
+        if (method_exists($this, 'addConfigurationGroup')) {
+            $param = (new ReflectionMethod($this, 'addConfigurationGroup'))->getParameters()[0] ?? null;
+            $type = $param !== null ? $param->getType() : null;
+            if ($type instanceof ReflectionNamedType && $type->getName() === 'string') {
+                // Zen Cart 2.0.1 signature. Its implementation runs a
+                // broken UPDATE (double WHERE) when sort_order is empty,
+                // which is a fatal DB error, so always supply one.
+                if (empty($properties['sort_order'])) {
+                    $max = $db->Execute("SELECT COALESCE(MAX(configuration_group_id), 0) AS m FROM " . TABLE_CONFIGURATION_GROUP);
+                    $properties['sort_order'] = (int)$max->fields['m'] + 1;
+                }
+                return (int)$this->addConfigurationGroup($title, $properties);
+            }
+            return (int)$this->addConfigurationGroup($properties);
+        }
+        $data = [];
+        foreach (['configuration_group_title', 'configuration_group_description',
+                  'sort_order', 'visible'] as $field) {
+            if (isset($properties[$field])) $data[$field] = $properties[$field];
+        }
+        zen_db_perform(TABLE_CONFIGURATION_GROUP, $data);
+        $groupId = (int)$db->insert_ID();
+        if (empty($properties['sort_order']) && $groupId > 0) {
+            $db->Execute("UPDATE " . TABLE_CONFIGURATION_GROUP . " SET sort_order = " . $groupId
+                . " WHERE configuration_group_id = " . $groupId);
+        }
+        return $groupId;
+    }
     private function createTables(): void
     {
         global $db;
@@ -76,7 +139,7 @@ class ScriptedInstaller extends ScriptedInstallBase
 
     private function installSettings(): void
     {
-        $groupId = $this->addConfigurationGroup([
+        $groupId = $this->zenxAddConfigurationGroup([
             'configuration_group_title' => 'zenX Returns & Exchanges',
             'configuration_group_description' => 'Self-serve returns (RMA) rules and emails',
             'visible' => 1,
@@ -110,7 +173,7 @@ class ScriptedInstaller extends ScriptedInstallBase
                 'sort_order' => $sort++,
             ];
             if ($setFunction !== null) $properties['set_function'] = $setFunction;
-            $this->addConfigurationKey($key, $properties);
+            $this->zenxAddConfigurationKey($key, $properties);
         }
     }
 

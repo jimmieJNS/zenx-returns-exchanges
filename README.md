@@ -1,6 +1,6 @@
-# zenX Returns & Exchanges (RMA) v1.0.1
+# zenX Returns & Exchanges (RMA) v1.0.2
 
-Self-serve returns and exchanges for Zen Cart 2.2.2. Encapsulated plugin — no core edits.
+Self-serve returns and exchanges for Zen Cart 2.0.0-2.2.3. Encapsulated plugin — no core edits.
 
 ## What it does
 - Customers start a return from **My Account > Returns & Exchanges**, from a **Return items** button on order detail, or as a **guest** with order number + email.
@@ -29,3 +29,7 @@ DROP TABLE IF EXISTS zenx_rma_history, zenx_rma_items, zenx_rma_requests;
 
 ## License
 GPL v2 or later. See LICENSE.
+
+## v1.0.2 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key/group writes now fall back on 2.0.0 and use the 2.0.1 string-title group signature. No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.

@@ -20,3 +20,7 @@ My Account > Returns & Exchanges (or guest order lookup) → pick items/quantiti
 - Quantities already claimed by an open RMA can't be returned twice.
 - Customer photos (JPG/PNG/WebP, max 5 MB) are stored in `images/zenx_rma/`.
 - Uninstall keeps return records; purge SQL is in the README.
+
+## v1.0.2 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key/group writes now fall back on 2.0.0 and use the 2.0.1 string-title group signature. No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.
