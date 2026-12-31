@@ -165,6 +165,8 @@ class ScriptedInstaller extends ScriptedInstallBase
             'ZENX_RMA_ADMIN_EMAIL' => ['Admin Notification Email', '', 'Where new-return notices go. Blank = store owner email.', null],
             'ZENX_RMA_NUMBER_PREFIX' => ['RMA Number Prefix', 'RMA-', 'Prefix for new return numbers, e.g. RMA-20261230-12. Default: RMA-', null],
             'ZENX_RMA_AGING_DAYS' => ['Aging Report Days', '14', 'Open returns older than this many days count as aging in reports. Default: 14', null],
+            'ZENX_RMA_LIST_PER_PAGE' => ['Returns Per Page (admin list)', '25', 'How many returns each page of the admin list shows. Default: 25. Staff can pick a different count on the list itself.', null],
+            'ZENX_RMA_ARCHIVE_AFTER_DAYS' => ['Archive Finished Returns After (days)', '365', 'Refunded, exchanged, denied, cancelled and closed returns older than this move off the Working list onto the Archived tab. Default: 365. 0 archives them as soon as they finish. Archiving only changes which tab shows them — nothing is deleted, and search/status links still find them under All.', null],
             'ZENX_RMA_EMAIL_SUBJECT_CUSTOMER' => ['Customer Email Subject', '', 'Blank = default "{store_name} return {rma_number} — {status}". Placeholders: {store_name} {rma_number} {order_id} {status}.', null],
             'ZENX_RMA_EMAIL_SUBJECT_ADMIN' => ['Admin Email Subject', '', 'Blank = default "New return request {rma_number} (order #{order_id})". Placeholders: {rma_number} {order_id}.', null],
         ];

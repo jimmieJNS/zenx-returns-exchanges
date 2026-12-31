@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ZENX_RMA_RESTOCKING_PERCENT','ZENX_RMA_AUTO_APPROVE','ZENX_RMA_ALLOW_GUEST','ZENX_RMA_WHO_PAYS_SHIPPING',
             'ZENX_RMA_ELIGIBLE_STATUSES','ZENX_RMA_REASONS','ZENX_RMA_CONDITIONS','ZENX_RMA_RETURN_ADDRESS',
             'ZENX_RMA_INSTRUCTIONS','ZENX_RMA_EMAIL_CUSTOMER','ZENX_RMA_EMAIL_ADMIN','ZENX_RMA_ADMIN_EMAIL',
-            'ZENX_RMA_NUMBER_PREFIX','ZENX_RMA_AGING_DAYS','ZENX_RMA_EMAIL_SUBJECT_CUSTOMER','ZENX_RMA_EMAIL_SUBJECT_ADMIN'];
+            'ZENX_RMA_NUMBER_PREFIX','ZENX_RMA_AGING_DAYS','ZENX_RMA_LIST_PER_PAGE','ZENX_RMA_ARCHIVE_AFTER_DAYS','ZENX_RMA_EMAIL_SUBJECT_CUSTOMER','ZENX_RMA_EMAIL_SUBJECT_ADMIN'];
         foreach ($keys as $key) {
             if (!isset($_POST[$key])) continue;
             $val = trim((string)$_POST[$key]);
@@ -99,16 +99,69 @@ if ($action === 'detail' && $rmaId > 0) {
 }
 $filterStatus = (string)($_GET['status'] ?? '');
 $search = trim((string)($_GET['search'] ?? ''));
-$rows = [];
+$zrDateOk = static function ($v) {
+    $v = trim((string)$v);
+    if ($v === '') return '';
+    $d = DateTime::createFromFormat('Y-m-d', $v);
+    return ($d !== false && $d->format('Y-m-d') === $v) ? $v : '';
+};
+$dateFrom = $zrDateOk($_GET['date_from'] ?? '');
+$dateTo = $zrDateOk($_GET['date_to'] ?? '');
+if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) { $zrSwap = $dateFrom; $dateFrom = $dateTo; $dateTo = $zrSwap; }
+// Working list = open + recent by default. Archived = finished
+// (refunded/exchanged/denied/cancelled/closed) older than the
+// archive-age setting (0 = archive finished returns immediately).
+// Nothing is deleted: Archived and All always reach every return.
+// An explicit status/search/date link without a view searches All.
+$listView = (string)($_GET['view'] ?? '');
+if (!in_array($listView, ['working', 'archived', 'all'], true)) {
+    $listView = ($filterStatus !== '' || $search !== '' || $dateFrom !== '' || $dateTo !== '') ? 'all' : 'working';
+}
+$archiveAfterDays = isset($settings['ZENX_RMA_ARCHIVE_AFTER_DAYS'])
+    ? max(0, min(36500, (int)$settings['ZENX_RMA_ARCHIVE_AFTER_DAYS'])) : 365;
+$zrArchivedSql = "(status IN ('refunded','exchanged','denied','cancelled','closed')"
+    . ($archiveAfterDays > 0
+        ? " AND COALESCE(last_modified, date_added) < DATE_SUB(NOW(), INTERVAL " . $archiveAfterDays . " DAY)"
+        : '')
+    . ')';
+$viewCounts = ['working' => 0, 'archived' => 0, 'all' => 0];
+$perPageSetting = (int)($settings['ZENX_RMA_LIST_PER_PAGE'] ?? 25);
+$perPageSetting = $perPageSetting <= 0 ? 25 : max(5, min(200, $perPageSetting));
+$perPageOptions = array_values(array_unique(array_merge([10, 25, 50, 100], [$perPageSetting])));
+sort($perPageOptions);
+$perPage = in_array((int)($_GET['per_page'] ?? 0), $perPageOptions, true)
+    ? (int)$_GET['per_page'] : $perPageSetting;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$rows = []; $listTotal = 0; $listPages = 1;
 if ($action !== 'detail') {
+    $r = $db->Execute("SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN " . $zrArchivedSql
+        . " THEN 1 ELSE 0 END), 0) AS a FROM " . ZenxReturnsManager::requestsTable());
+    if (!$r->EOF) {
+        $viewCounts['all'] = (int)$r->fields['c'];
+        $viewCounts['archived'] = (int)$r->fields['a'];
+        $viewCounts['working'] = $viewCounts['all'] - $viewCounts['archived'];
+    }
     $where = '1=1';
+    if ($listView === 'archived') $where .= " AND " . $zrArchivedSql;
+    elseif ($listView === 'working') $where .= " AND NOT " . $zrArchivedSql;
     if ($filterStatus !== '' && isset(ZenxReturnsManager::statuses()[$filterStatus])) $where .= " AND status = '" . $filterStatus . "'";
+    if ($dateFrom !== '') $where .= " AND date_added >= '" . $dateFrom . " 00:00:00'";
+    if ($dateTo !== '') $where .= " AND date_added < DATE_ADD('" . $dateTo . "', INTERVAL 1 DAY)";
     if ($search !== '') {
         $s = zen_db_input($search);
         $where .= " AND (rma_number LIKE '%" . $s . "%' OR customer_name LIKE '%" . $s . "%' OR customer_email LIKE '%" . $s
-            . "%' OR orders_id = " . (int)$search . ")";
+            . "%' OR resolution LIKE '%" . $s . "%'"
+            . (is_numeric($search) ? " OR orders_id = " . (int)$search . " OR exchange_order_id = " . (int)$search : '')
+            . " OR EXISTS (SELECT 1 FROM " . ZenxReturnsManager::itemsTable() . " zi"
+            . " WHERE zi.rma_id = " . ZenxReturnsManager::requestsTable() . ".rma_id"
+            . " AND (zi.products_name LIKE '%" . $s . "%' OR zi.products_model LIKE '%" . $s . "%')))";
     }
-    $r = $db->Execute("SELECT * FROM " . ZenxReturnsManager::requestsTable() . " WHERE " . $where . " ORDER BY rma_id DESC LIMIT 200");
+    $r = $db->Execute("SELECT COUNT(*) AS c FROM " . ZenxReturnsManager::requestsTable() . " WHERE " . $where);
+    $listTotal = $r->EOF ? 0 : (int)$r->fields['c'];
+    $listPages = max(1, (int)ceil($listTotal / $perPage));
+    if ($page > $listPages) $page = $listPages;
+    $r = $db->Execute("SELECT * FROM " . ZenxReturnsManager::requestsTable() . " WHERE " . $where
+        . " ORDER BY rma_id DESC LIMIT " . $perPage . " OFFSET " . (($page - 1) * $perPage));
     while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
 }
 // reports
@@ -227,6 +280,10 @@ $sections = [
  'Address &amp; instructions' => [
   'ZENX_RMA_RETURN_ADDRESS' => ['Return ship-to address', 'area', 'Blank uses your store address.'],
   'ZENX_RMA_INSTRUCTIONS' => ['Customer instructions', 'area', 'Optional extra wording shown to customers.'],
+ ],
+ 'Admin list &amp; archive' => [
+  'ZENX_RMA_LIST_PER_PAGE' => ['Returns per page', 'text', 'Default: 25. How many returns each page of the admin list shows; staff can pick a different count on the list itself.'],
+  'ZENX_RMA_ARCHIVE_AFTER_DAYS' => ['Archive finished returns after (days)', 'text', 'Default: 365. Refunded / exchanged / denied / cancelled / closed returns older than this move off the Working list onto the Archived tab. 0 archives them as soon as they finish. Archiving only changes which tab shows them — nothing is deleted.'],
  ],
  'Email notifications' => [
   'ZENX_RMA_EMAIL_CUSTOMER' => ['Email customer on updates', 'bool', 'Status-change emails to the customer.'],
@@ -386,14 +443,32 @@ echo zen_draw_hidden_field('securityToken', $_SESSION['securityToken']); ?>
 <?php } ?>
 </ul></div></section>
 
-<?php } else { $totalReturns = array_sum($report['by_status']); ?>
+<?php } else { $totalReturns = array_sum($report['by_status']);
+$zrListUrl = static function (array $params) use ($filterStatus, $search, $listView, $dateFrom, $dateTo, $perPage, $perPageSetting) {
+    $base = ['view' => $listView];
+    if ($filterStatus !== '') $base['status'] = $filterStatus;
+    if ($search !== '') $base['search'] = $search;
+    if ($dateFrom !== '') $base['date_from'] = $dateFrom;
+    if ($dateTo !== '') $base['date_to'] = $dateTo;
+    if ($perPage !== $perPageSetting) $base['per_page'] = $perPage;
+    return zen_href_link(FILENAME_ZENX_RETURNS, http_build_query(array_merge($base, $params)));
+}; ?>
+<div class="zr-chips" role="navigation" aria-label="Working, archived or all returns">
+<?php foreach (['working' => 'Working', 'archived' => 'Archived', 'all' => 'All returns'] as $zrViewKey => $zrViewLabel) { ?>
+<a class="zr-tab<?php echo $listView === $zrViewKey ? ' active' : ''; ?>" style="padding:8px 20px;font-size:15px"
+ href="<?php echo zr_url($zrListUrl(['view' => $zrViewKey, 'page' => 1])); ?>"><?php echo $zrViewLabel; ?> (<?php echo (int)$viewCounts[$zrViewKey]; ?>)</a>
+<?php } ?>
+</div>
+<p class="zr-sub">Working = open returns plus finished ones from the last <?php echo (int)$archiveAfterDays; ?> days.
+Archived = refunded / exchanged / denied / cancelled / closed older than that. Nothing is deleted — Archived and All always reach every return.</p>
 <div class="zr-chips">
 <span class="zr-chip"><?php echo (int)$totalReturns; ?> returns</span>
 <span class="zr-chip">Open older than <?php echo max(1, (int)ZenxReturnsManager::cfg('AGING_DAYS', '14')); ?> days: <?php echo (int)$report['aging']; ?></span>
 <span class="zr-chip">Restocking fees: <?php echo zr_e(ZenxReturnsManager::money($report['restocking'])); ?></span>
 <span class="zr-chip">Refunded: <?php echo zr_e(ZenxReturnsManager::money($report['refunded'])); ?></span>
 </div>
-<?php echo zen_draw_form('zr_filter', FILENAME_ZENX_RETURNS, '', 'get'); ?>
+<?php echo zen_draw_form('zr_filter', FILENAME_ZENX_RETURNS, '', 'get');
+echo zen_draw_hidden_field('view', $listView); ?>
 <div class="zr-toolbar">
 <div><label for="zrStatusFilter">Status</label>
 <select id="zrStatusFilter" name="status" class="form-control"><option value="">All</option>
@@ -401,12 +476,28 @@ echo zen_draw_hidden_field('securityToken', $_SESSION['securityToken']); ?>
 <option value="<?php echo $key; ?>"<?php echo $filterStatus === $key ? ' selected' : ''; ?>><?php echo zr_e($label); ?> (<?php echo (int)($report['by_status'][$key] ?? 0); ?>)</option><?php } ?>
 </select></div>
 <div class="zr-grow"><label for="zrSearch">Search</label>
-<input id="zrSearch" type="search" name="search" class="form-control" value="<?php echo zr_e($search); ?>" placeholder="RMA, name, email, order #"></div>
+<input id="zrSearch" type="search" name="search" class="form-control" value="<?php echo zr_e($search); ?>" placeholder="RMA, name, email, order #, product, model"></div>
+<div><label for="zrDateFrom">From date</label>
+<input id="zrDateFrom" type="date" name="date_from" class="form-control" value="<?php echo zr_e($dateFrom); ?>"></div>
+<div><label for="zrDateTo">To date</label>
+<input id="zrDateTo" type="date" name="date_to" class="form-control" value="<?php echo zr_e($dateTo); ?>"></div>
+<div><label for="zrPerPage">Per page</label>
+<select id="zrPerPage" name="per_page" class="form-control">
+<?php foreach ($perPageOptions as $zrPp) { ?>
+<option value="<?php echo (int)$zrPp; ?>"<?php echo $perPage === $zrPp ? ' selected' : ''; ?>><?php echo (int)$zrPp; ?></option>
+<?php } ?></select></div>
 <div><button type="submit" class="btn btn-primary">Filter</button>
 <a class="btn btn-default" href="<?php echo zr_url(zen_href_link(FILENAME_ZENX_RETURNS)); ?>">Clear</a></div>
 </div>
 </form>
 <div class="card">
+<p class="zr-sub"><?php echo $listTotal > 0
+    ? 'Showing ' . (($page - 1) * $perPage + 1) . '–' . min($listTotal, $page * $perPage) . ' of ' . (int)$listTotal
+    : '0'; ?> return<?php echo $listTotal === 1 ? '' : 's'; ?>
+ &middot; <?php echo $listView === 'archived' ? 'Archived' : ($listView === 'all' ? 'All returns' : 'Working'); ?>
+<?php echo $filterStatus !== '' && isset(ZenxReturnsManager::statuses()[$filterStatus]) ? ' &middot; ' . zr_e(ZenxReturnsManager::statusLabel($filterStatus)) : ''; ?>
+<?php echo $search !== '' ? ' matching &ldquo;' . zr_e($search) . '&rdquo;' : ''; ?>
+<?php echo ($dateFrom !== '' || $dateTo !== '') ? ' &middot; ' . zr_e($dateFrom !== '' ? $dateFrom : '…') . ' to ' . zr_e($dateTo !== '' ? $dateTo : '…') : ''; ?></p>
 <?php if (empty($rows)) { ?><p>No returns found.</p><?php } else { ?>
 <div class="table-responsive"><table class="table"><thead><tr><th>RMA</th><th>Order</th><th>Customer</th><th>Status</th><th>Resolution</th><th>Amount</th><th>Started</th><th></th></tr></thead><tbody>
 <?php foreach ($rows as $row) { $bc = in_array($row['status'], ['refunded','exchanged','closed'], true) ? ' zr-good'
@@ -420,6 +511,20 @@ echo zen_draw_hidden_field('securityToken', $_SESSION['securityToken']); ?>
 <td><a class="btn btn-primary btn-sm" href="<?php echo zr_url(zen_href_link(FILENAME_ZENX_RETURNS, 'action=detail&rma_id=' . (int)$row['rma_id'])); ?>">Open</a></td></tr>
 <?php } ?>
 </tbody></table></div>
+<?php if ($listPages > 1) { ?>
+<nav aria-label="Return pages" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+<?php if ($page > 1) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => 1])); ?>">&laquo; First</a>
+<a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $page - 1])); ?>">&larr; Previous</a><?php } ?>
+<?php $zrPagerFrom = max(1, min($page - 2, $listPages - 4)); $zrPagerTo = min($listPages, $zrPagerFrom + 4);
+for ($zrPg = $zrPagerFrom; $zrPg <= $zrPagerTo; $zrPg++) {
+    if ($zrPg === $page) { ?><span class="btn btn-primary btn-sm" aria-current="page"><?php echo (int)$zrPg; ?></span><?php }
+    else { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $zrPg])); ?>"><?php echo (int)$zrPg; ?></a><?php }
+} ?>
+<span>Page <?php echo (int)$page; ?> of <?php echo (int)$listPages; ?></span>
+<?php if ($page < $listPages) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $page + 1])); ?>">Next &rarr;</a>
+<a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $listPages])); ?>">Last &raquo;</a><?php } ?>
+</nav>
+<?php } ?>
 <?php } ?>
 </div>
 <?php } ?>

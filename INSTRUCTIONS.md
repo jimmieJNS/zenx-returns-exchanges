@@ -37,3 +37,20 @@ Branded RMA customer/admin emails with return item table and branded printable p
 ## v1.0.5 (2026-12-30)
 
 Hardcoded-settings audit: RMA number prefix, aging-report days, and customer/admin email subjects are now settings (general defaults shown beside each field). Restocking %, window, reasons/conditions were already settings. Existing values/behavior unchanged.
+
+## v1.0.6 (2026-12-30)
+
+Admin list pagination/archive: the old silent 200-row cap is gone.
+Working / Archived / All tabs with counts (Working is the default —
+open returns plus finished ones from the last Archive After days,
+default 365; Archived is refunded / exchanged / denied / cancelled /
+closed older than that; 0 archives finished returns right away).
+Real pagination with a Returns Per Page setting (default 25, staff
+can pick 10/25/50/100 on the list), numbered First/Previous/Next/
+Last pager, Showing X-Y of Z, search (now also product/model and
+exchange order #), status filter with counts, and From/To date
+filters that all carry through the pager. Archiving only changes
+which tab shows a return — nothing is deleted, and explicit
+status/search/date links search All. Two new settings (Settings >
+Admin list & archive); no table changes, no return/email/refund/
+exchange behavior changes.
