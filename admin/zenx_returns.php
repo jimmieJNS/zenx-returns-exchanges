@@ -131,7 +131,7 @@ $perPageOptions = array_values(array_unique(array_merge([10, 25, 50, 100], [$per
 sort($perPageOptions);
 $perPage = in_array((int)($_GET['per_page'] ?? 0), $perPageOptions, true)
     ? (int)$_GET['per_page'] : $perPageSetting;
-$page = max(1, (int)($_GET['page'] ?? 1));
+$zrPage = max(1, (int)($_GET['page'] ?? 1));
 $rows = []; $listTotal = 0; $listPages = 1;
 if ($action !== 'detail') {
     $r = $db->Execute("SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN " . $zrArchivedSql
@@ -159,9 +159,9 @@ if ($action !== 'detail') {
     $r = $db->Execute("SELECT COUNT(*) AS c FROM " . ZenxReturnsManager::requestsTable() . " WHERE " . $where);
     $listTotal = $r->EOF ? 0 : (int)$r->fields['c'];
     $listPages = max(1, (int)ceil($listTotal / $perPage));
-    if ($page > $listPages) $page = $listPages;
+    if ($zrPage > $listPages) $zrPage = $listPages;
     $r = $db->Execute("SELECT * FROM " . ZenxReturnsManager::requestsTable() . " WHERE " . $where
-        . " ORDER BY rma_id DESC LIMIT " . $perPage . " OFFSET " . (($page - 1) * $perPage));
+        . " ORDER BY rma_id DESC LIMIT " . $perPage . " OFFSET " . (($zrPage - 1) * $perPage));
     while (!$r->EOF) { $rows[] = $r->fields; $r->MoveNext(); }
 }
 // reports
@@ -492,7 +492,7 @@ echo zen_draw_hidden_field('view', $listView); ?>
 </form>
 <div class="card">
 <p class="zr-sub"><?php echo $listTotal > 0
-    ? 'Showing ' . (($page - 1) * $perPage + 1) . '–' . min($listTotal, $page * $perPage) . ' of ' . (int)$listTotal
+    ? 'Showing ' . (($zrPage - 1) * $perPage + 1) . '–' . min($listTotal, $zrPage * $perPage) . ' of ' . (int)$listTotal
     : '0'; ?> return<?php echo $listTotal === 1 ? '' : 's'; ?>
  &middot; <?php echo $listView === 'archived' ? 'Archived' : ($listView === 'all' ? 'All returns' : 'Working'); ?>
 <?php echo $filterStatus !== '' && isset(ZenxReturnsManager::statuses()[$filterStatus]) ? ' &middot; ' . zr_e(ZenxReturnsManager::statusLabel($filterStatus)) : ''; ?>
@@ -513,15 +513,15 @@ echo zen_draw_hidden_field('view', $listView); ?>
 </tbody></table></div>
 <?php if ($listPages > 1) { ?>
 <nav aria-label="Return pages" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
-<?php if ($page > 1) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => 1])); ?>">&laquo; First</a>
-<a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $page - 1])); ?>">&larr; Previous</a><?php } ?>
-<?php $zrPagerFrom = max(1, min($page - 2, $listPages - 4)); $zrPagerTo = min($listPages, $zrPagerFrom + 4);
+<?php if ($zrPage > 1) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => 1])); ?>">&laquo; First</a>
+<a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $zrPage - 1])); ?>">&larr; Previous</a><?php } ?>
+<?php $zrPagerFrom = max(1, min($zrPage - 2, $listPages - 4)); $zrPagerTo = min($listPages, $zrPagerFrom + 4);
 for ($zrPg = $zrPagerFrom; $zrPg <= $zrPagerTo; $zrPg++) {
-    if ($zrPg === $page) { ?><span class="btn btn-primary btn-sm" aria-current="page"><?php echo (int)$zrPg; ?></span><?php }
+    if ($zrPg === $zrPage) { ?><span class="btn btn-primary btn-sm" aria-current="page"><?php echo (int)$zrPg; ?></span><?php }
     else { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $zrPg])); ?>"><?php echo (int)$zrPg; ?></a><?php }
 } ?>
-<span>Page <?php echo (int)$page; ?> of <?php echo (int)$listPages; ?></span>
-<?php if ($page < $listPages) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $page + 1])); ?>">Next &rarr;</a>
+<span>Page <?php echo (int)$zrPage; ?> of <?php echo (int)$listPages; ?></span>
+<?php if ($zrPage < $listPages) { ?><a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $zrPage + 1])); ?>">Next &rarr;</a>
 <a class="btn btn-default btn-sm" href="<?php echo zr_url($zrListUrl(['page' => $listPages])); ?>">Last &raquo;</a><?php } ?>
 </nav>
 <?php } ?>

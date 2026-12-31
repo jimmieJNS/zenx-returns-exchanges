@@ -1,4 +1,4 @@
-# zenX Returns & Exchanges (RMA) v1.0.6
+# zenX Returns & Exchanges (RMA) v1.0.7
 
 Self-serve returns and exchanges for Zen Cart 2.0.0-2.2.3. Encapsulated plugin — no core edits.
 
